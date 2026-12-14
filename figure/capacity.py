@@ -1,4 +1,6 @@
                                                             
+"""Render the capacity and average-precision comparison figure from verified panel data."""
+
 import os
 import json
 from pathlib import Path
@@ -21,6 +23,7 @@ fig.text(.516,.904,'(b)  Increment in AP: full LR minus subset',fontsize=9.6,wei
 for ax in [a,b]:
     ax.tick_params(length=0,pad=4,labelcolor=ink)
     ax.spines['bottom'].set_color(grey)
+# Panel (a) compares true positives at identical review budgets.
 gap=np.subtract(data['tp'][0], data['tp'][1]); x=np.arange(4)
 a.axhline(0,lw=.8,color=ink);a.grid(axis='y',color='#D3DEE1',lw=.4)
 for i,v in enumerate(gap):

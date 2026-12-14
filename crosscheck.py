@@ -1,4 +1,6 @@
                                                                                           
+"""Cross-check primary and supplementary result files for consistent counts and metrics."""
+
 import argparse
 import csv
 import json
@@ -7,12 +9,15 @@ from pathlib import Path
 from verify import check_counts, verify
 
 def check(condition, message):
+    """Raise a validation error when a cross-check condition is false."""
     if not condition:
         raise ValueError(message)
 
 def crosscheck(primary, extra):
+    """Verify source identity and reconcile primary results with supplementary tables."""
     verify(primary)
     def rows(folder, key):
+        """Read a CSV result table from the specified folder."""
         with (folder / (key+'.csv')).open(encoding='utf8', newline='') as f:
             return list(csv.DictReader(f))
     digest = json.loads((primary/'audit.json').read_text(encoding='utf8'))['sha256']
@@ -42,6 +47,7 @@ def crosscheck(primary, extra):
         check((r['n'],r['positives']) == (joint['n'],joint['positives']), 'Denominators differ')
         k = int(r['k'])
         expected = {'joint':int(joint['tp'])+int(joint['fp'])}
+        # Convert percentage labels into the absolute review budgets used by supplement.py.
         expected.update({str(p)+'pct':int(r['n'])*p//100 for p in (10,20,40)})
         check(k == expected[r['load']] == int(r['tp'])+int(r['fp']), 'Review budget mismatch')
         check(int(r['tp_min']) <= int(r['tp']) <= int(r['tp_max']), 'Invalid tie bounds')
@@ -51,6 +57,7 @@ def crosscheck(primary, extra):
                    for m in methods}, 'Incomplete ranking matrix')
     for r in rows(extra,'weighting') + rows(extra,'seeds'):
         check_counts(r)
+        # Original weighting and seed 42 must reproduce the corresponding primary run.
         if r.get('weighting') == 'original' or r.get('seed') == '42':
             old = original.get((r.get('split','grouped'),r['method']))
             if old:

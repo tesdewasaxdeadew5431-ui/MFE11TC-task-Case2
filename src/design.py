@@ -1,4 +1,6 @@
                                                                                
+"""Load source data and define reproducible grouping, partitioning, and feature families."""
+
 import csv
 from hashlib import sha256
 from pathlib import Path
@@ -13,6 +15,7 @@ WEAR = ['Times of using TFT-A grinding disk', 'Times of using TFT-B grinding dis
 CONSTANT = 'TFT grinding times'
 
 def read_source(path):
+    """Load and validate the expected numeric source schema and binary outcome."""
                                                                          
     with Path(path).open(encoding='utf-8-sig', newline='') as f:
         header = next(csv.reader(f), [])
@@ -28,10 +31,12 @@ def read_source(path):
     return raw
 
 def group_id(X):
+    """Assign a compact identifier to each distinct full-input row."""
                                                                                      
     return pd.factorize(pd.MultiIndex.from_frame(X), sort=False)[0]
 
 def audit(raw, groups):
+    """Summarize dataset size, label consistency, duplicates, constants, and counter decreases."""
                                                                                     
     labels = raw.groupby(groups).Y.nunique()
     return dict(n=len(raw), columns=len(raw.columns), positives=int(raw.Y.sum()),
@@ -41,6 +46,7 @@ def audit(raw, groups):
                 counter_decreases={k: int((raw[k].diff() < 0).sum()) for k in WEAR})
 
 def partitions(X, y, groups):
+    """Yield grouped, blocked, purged, and rolling-window train/test partitions."""
                                                                                        
     fold = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
     tr, te = next(fold.split(X, y, groups))
@@ -51,6 +57,7 @@ def partitions(X, y, groups):
     cut = len(y) * 8 // 10
     tr, te = index[:cut], index[cut:]
     yield 'blocked', tr, te, 0
+    # Purge training rows whose input group also appears in the test block.
     keep = ~np.isin(groups[tr], groups[te])
     if not keep.all():
         yield 'purged', tr[keep], te, int((~keep).sum())
@@ -62,10 +69,12 @@ def partitions(X, y, groups):
         yield f'window_{10*left}_{10*(left+1)}', tr[keep], te, int((~keep).sum())
 
 def fingerprint(indices):
+    """Return a stable SHA-256 fingerprint for an ordered sequence of row indices."""
                                                                                     
     return sha256(np.asarray(indices, dtype='<i8').tobytes()).hexdigest()
 
 def families(train):
+    """Split varying training columns into full, wear-counter, and process feature families."""
                                                                     
     active = train.columns[train.nunique() > 1].tolist()
     return {'full': active, 'wear': [c for c in active if c in WEAR],

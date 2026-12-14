@@ -1,4 +1,6 @@
                                                                            
+"""Render the main three-panel results figure from verified summary data."""
+
 import json
 import os
 from pathlib import Path
@@ -31,6 +33,7 @@ a.axvline(8.5,ls='--',lw=.8,color=grey)
 a.set(xlim=(.4,10.6),ylim=(0,103),xticks=x,yticks=[0,25,50,75,100]); a.yaxis.set_major_formatter(PercentFormatter(decimals=0))
 for i,v in zip(x,y):a.text(i,v+2.2,f'{v:.1f}%',ha='center',va='bottom',color=ink)
 a.text(.8,82,'Training segment',color=blue,weight='bold');a.text(8.25,82,'Holdout starts here  →',ha='right',color=rust)
+# The dotted baseline is holdout prevalence, equivalent to random-ranking average precision.
 base=d['pos']/d['n']; b.axhline(base,ls=':',lw=1.1,color=grey)
 b.text(2.12,base-.015,f'Baseline {base:.3f}',ha='right',va='top',color=grey,fontsize=7.8)
 for key,offset,color,marker,label,dy,va in [('logistic',-.055,blue,'o','Logistic',.013,'bottom'),('forest',.055,rust,'s','Forest',-.014,'top')]:

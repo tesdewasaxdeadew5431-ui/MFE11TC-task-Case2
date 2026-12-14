@@ -1,4 +1,6 @@
                                                                            
+"""Construct deterministic classifiers and feature-importance diagnostics."""
+
 import numpy as np
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
@@ -10,6 +12,7 @@ from sklearn.tree import DecisionTreeClassifier
 from .design import SEED
 
 def models():
+    """Return the configured prior, logistic, tree, and random-forest classifiers."""
                                                                                
     return {
         'prior': DummyClassifier(strategy='prior'),
@@ -23,10 +26,12 @@ def models():
     }
 
 def diagnostics(name, fitted, test, labels):
+    """Yield model weights or impurity importances with optional permutation-importance statistics."""
                                                                                          
     if name == 'prior':
         return
     is_lr = name == 'logistic'
+    # Pipelines expose coefficients through their final estimator; forests use impurity shares.
     weight = fitted[-1].coef_[0] if is_lr else fitted.feature_importances_
     importance = None
     if len(np.unique(labels)) > 1:

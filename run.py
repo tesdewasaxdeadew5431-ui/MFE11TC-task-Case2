@@ -1,4 +1,6 @@
                                                                   
+"""Run the grouped, blocked, and robustness evaluations and verify their aggregate outputs."""
+
 import argparse
 from collections import defaultdict
 from hashlib import sha256
@@ -20,6 +22,7 @@ from src.models import diagnostics, models
 from verify import verify
 
 def inspect_split(X, y, tr, te, removed):
+    """Summarize partition sizes, class balance, range violations, and constant training columns."""
                                                                                   
     train, test = X.iloc[tr], X.iloc[te]
     outside = (test < train.min()) | (test > train.max())
@@ -30,6 +33,7 @@ def inspect_split(X, y, tr, te, removed):
                 dropped=';'.join(train.columns[train.nunique() <= 1]))
 
 def compare_rules(frame, y, split, tables, scores=None):
+    """Record rule counts and, when provided, model results matched to each rule's review load."""
                                                                                           
     for rule, flag in rules(frame):
         tables['rules'].append(dict(split=split, model=rule, **counts(y, flag)))
@@ -39,6 +43,7 @@ def compare_rules(frame, y, split, tables, scores=None):
                                           cutoff_ties=tied, **counts(y, matched)))
 
 def error_summary(y, score, split, name, frame):
+    """Yield confusion-cell summaries for a model at the fixed 0.5 decision threshold."""
                                                                                       
     both = dict(rules(frame))['both_100']
     for positive, alarm, cell in [(1, True, 'TP'), (0, True, 'FP'), (0, False, 'TN'), (1, False, 'FN')]:
@@ -48,6 +53,7 @@ def error_summary(y, score, split, name, frame):
                    mean_score=score[mask].mean() if mask.sum() >= 10 else np.nan)
 
 def evaluate_split(split, X, y, tr, te, tables):
+    """Fit each eligible model family and record metrics, diagnostics, contrasts, and rules."""
     primary = split in ('grouped', 'blocked')
     summaries, scores = {}, {}
     for family, columns in families(X.iloc[tr]).items():
@@ -56,6 +62,7 @@ def evaluate_split(split, X, y, tr, te, tables):
                 raise ValueError('A primary predictor family has no training variation.')
             continue
                                                                                        
+        # Project both partitions into one family to measure shared input patterns.
         groups = group_id(X[columns])
         overlap = int(np.isin(groups[te], groups[tr]).sum())
         train, test = X.iloc[tr][columns], X.iloc[te][columns]
@@ -71,6 +78,7 @@ def evaluate_split(split, X, y, tr, te, tables):
             if primary and family == 'full':
                 tables['importance'].extend(dict(split=split, **entry) for entry in
                                             diagnostics(name, model, test, y[te]))
+                # Keep full-family scores for equal-load comparisons with the joint rule.
                 if name in ('logistic', 'forest'):
                     scores[name] = score
                     tables['errors'].extend(error_summary(y[te], score, split, name, X.iloc[te]))
@@ -85,6 +93,7 @@ def evaluate_split(split, X, y, tr, te, tables):
         compare_rules(X.iloc[te], y[te], split, tables, scores)
 
 def analyse(path, target):
+    """Audit the source, evaluate all partitions, write aggregate tables, and verify them."""
     raw = read_source(path)
     X = raw.drop(columns='Y')
     y = raw.Y.to_numpy(dtype=int)
@@ -115,6 +124,7 @@ def analyse(path, target):
     return verify(target)
 
 def run(path, target):
+    """Run the analysis in a temporary directory and publish it only after verification."""
                                                                               
     if target.exists():
         raise FileExistsError('Select a new output directory to preserve old results.')

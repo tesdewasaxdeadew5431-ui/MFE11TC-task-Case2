@@ -1,8 +1,6 @@
 \
-\
-\
-\
-   
+"""Generate supplementary operating-point, capacity, weighting, and robustness results."""
+
 import argparse
 from collections import defaultdict
 from hashlib import sha256
@@ -21,6 +19,7 @@ from src.evaluation import counts, equal_load, evaluate
 from src.models import models
 
 def triggers(frame):
+    """Yield limit, warning, and strict masks for the CF2-B and TFT-B counters."""
                                                                                      
     cf, tf = (frame[x].to_numpy() for x in (WEAR[3], WEAR[1]))
     for label, a, b in [('limit', cf >= 50000, tf >= 60000),
@@ -29,9 +28,11 @@ def triggers(frame):
         yield label, {'cf': a, 'tf': b, 'both': a & b, 'either': a | b}
 
 def workload(y, score, k, reference):
+    """Compare a fixed-budget selection with the joint rule and bound true positives under ties."""
                                                                                    
     chosen, tied = equal_load(score, k)
     row = counts(y, chosen)
+    # Bound true positives by placing cutoff ties on the most or least favourable side.
     low = high = row['tp']
     if tied:
         border = np.sort(score)[-k]
@@ -50,6 +51,7 @@ def workload(y, score, k, reference):
                 gain_vs_joint=gain, loss_vs_joint=loss, **row)
 
 def fit_scores(X, y, tr, te, reduced=True):
+    """Yield predicted scores for logistic and forest models across eligible feature families."""
                                                                         
     active = families(X.iloc[tr])
     for subset, cols in active.items():
@@ -59,11 +61,13 @@ def fit_scores(X, y, tr, te, reduced=True):
             model = models()[name].fit(X.iloc[tr][cols], y[tr])
             yield name+'_'+subset, model.predict_proba(X.iloc[te][cols])[:, 1]
     if reduced:
+        # Remove CF2-B from the full feature set for the ablation model.
         cols = [x for x in active['full'] if x != WEAR[3]]
         model = models()['logistic'].fit(X.iloc[tr][cols], y[tr])
         yield 'logistic_no_cf_b', model.predict_proba(X.iloc[te][cols])[:, 1]
 
 def assess(X, y, tag, tr, te, tables):
+    """Populate supplementary tables for one split, including robustness analyses where applicable."""
     sub, actual = X.iloc[te], y[te]
     for label, masks in triggers(sub):
         for name, mask in masks.items():
@@ -92,6 +96,7 @@ def assess(X, y, tag, tr, te, tables):
                                                                                     
     for weighting in ('original', 'unique'):
         def keep(idx):
+            """Retain all rows or the first row of each duplicated input, according to the weighting mode."""
             if weighting == 'original':
                 return idx
             return idx[~X.iloc[idx].duplicated().to_numpy()]
@@ -101,6 +106,7 @@ def assess(X, y, tag, tr, te, tables):
                                             n_train=len(t), **evaluate(y[v], score)))
 
 def supplement(path, destination):
+    """Generate and publish supplementary result tables without overwriting existing output."""
     if destination.exists():
         raise FileExistsError('Use a new result directory.')
     raw = read_source(path)

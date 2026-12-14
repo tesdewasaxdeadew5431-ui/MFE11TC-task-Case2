@@ -1,9 +1,4 @@
-\
-\
-\
-\
-\
-   
+"""Validate the schema, counts, rates, and required rows in aggregate result files."""
 
 import argparse
 import csv
@@ -21,6 +16,7 @@ PRIMARY = ('grouped', 'blocked')
 TOLERANCE = 1e-6
 
 def read_rows(path, required):
+    """Yield validated CSV rows with source locations and required columns."""
                                                                             
     with path.open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.reader(stream, strict=True)
@@ -39,12 +35,14 @@ def read_rows(path, required):
             yield where, dict(zip(header, (cell.strip() for cell in cells)))
 
 def count(text, name):
+    """Parse a nonnegative ASCII integer or raise a descriptive validation error."""
                                                                        
     if not text.isascii() or not text.isdigit():
         raise ValueError(f'{name}: expected a nonnegative integer, got {text!r}')
     return int(text)
 
 def score(row, name, defined):
+    """Parse an optional finite probability in [0, 1], accepting NA only when undefined."""
                                                                     
     text = row[name]
     if not defined:
@@ -60,6 +58,7 @@ def score(row, name, defined):
     return value
 
 def check_ratio(row, name, numerator, denominator):
+    """Check a reported rate against its numerator and denominator within tolerance."""
                                                                                
     actual = score(row, name, denominator != 0)
     if denominator:
@@ -69,6 +68,7 @@ def check_ratio(row, name, numerator, denominator):
                              f'({expected:.10g}), got {actual}')
 
 def check_counts(row):
+    """Validate confusion counts and derived rates, returning sample size and positives."""
                                                                                   
     n, positives, tp, fp, tn, fn = (count(row[k], k) for k in COUNTS)
     if n == 0 or n != tp + fp + tn + fn:
@@ -84,6 +84,7 @@ def check_counts(row):
     return n, positives
 
 def check_ranking(row, n, positives):
+    """Validate average precision and AUC values against class support and model type."""
                                                                          
     both_classes = 0 < positives < n
     if both_classes and row['model'] == 'prior':
@@ -94,6 +95,7 @@ def check_ranking(row, n, positives):
         score(row, 'auc', both_classes)
 
 def verify(directory):
+    """Validate metrics and rules tables, including required primary-split rows."""
                                                                                  
     metrics = set()
     rules = set()
@@ -120,6 +122,7 @@ def verify(directory):
                     check_ranking(row, *sample)
             except ValueError as exc:
                 raise ValueError(f'{where} {key}: {exc}') from None
+            # Every row for a split must describe the same evaluation population.
             expected = totals.setdefault(split, sample)
             if sample != expected:
                 raise ValueError(f'{where} {key}: inconsistent (n, positives): '
@@ -136,6 +139,7 @@ def verify(directory):
     return len(metrics), len(rules)
 
 def main(argv=None):
+    """Run command-line verification and return a process exit status."""
                                                                                
     parser = argparse.ArgumentParser(description='Verify metrics.csv and rules.csv locally.')
     parser.add_argument('RUN_DIRECTORY', type=Path)

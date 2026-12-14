@@ -1,12 +1,16 @@
                                                                  
+"""Compute classification counts, performance metrics, and screening rules."""
+
 import numpy as np
 from sklearn.metrics import average_precision_score, roc_auc_score
 from .design import WEAR
 
 def ratio(a, b):
+    """Return a floating-point ratio, or NaN when the denominator is zero."""
     return float(a / b) if b else np.nan
 
 def counts(y, flag):
+    """Compute confusion counts and classification rates for paired labels and flags."""
                                                                                
     pos, alert = np.asarray(y) == 1, np.asarray(flag, dtype=bool)
     if pos.shape != alert.shape or pos.ndim != 1 or not len(pos):
@@ -19,6 +23,7 @@ def counts(y, flag):
                 f1=ratio(2*tp, 2*tp+fp+fn), unflagged_rate=ratio(fn, tn+fn))
 
 def evaluate(y, score):
+    """Compute threshold metrics plus average precision and AUC for numeric scores."""
                                                                        
     if not np.isfinite(score).all():
         raise ValueError('Nonfinite score.')
@@ -29,6 +34,7 @@ def evaluate(y, score):
     return dict(**out, ap=ap, auc=auc, ap_gap=ap-out['prevalence'])
 
 def rules(frame):
+    """Yield counter-threshold screening rules at several relative limits and node cutoffs."""
                                                                                
     cf, tft = frame[WEAR[3]].to_numpy(), frame[WEAR[1]].to_numpy()
     for percent in (100, 95, 105):
@@ -40,9 +46,11 @@ def rules(frame):
     yield 'node_tft', tft > 63443
 
 def equal_load(score, k):
+    """Select exactly k highest-scoring rows stably and report the size of any cutoff tie."""
                                                                                     
     if not 0 <= k <= len(score):
         raise ValueError('Invalid review count.')
+    # Stable sorting makes tie selection deterministic.
     order = np.argsort(-score, kind='stable')
     flag = np.zeros(len(score), dtype=bool)
     flag[order[:k]] = True
